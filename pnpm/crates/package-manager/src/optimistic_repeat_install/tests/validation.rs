@@ -249,10 +249,22 @@ fn workspace_bin_digests_match_between_implementations_and_ignore_layout() {
         let changed = manifest(changed);
         assert_ne!(workspace_bins_digest(root, &[(root.join("packages/a"), &changed)]), digest);
     }
-    for value in [r#"{"name":"a"}"#, r#"{"bin":null,"directories":{"bin":null}}"#] {
+    for value in [
+        r#"{"name":"a"}"#,
+        r#"{"bin":null,"directories":{"bin":null}}"#,
+        r#"{"name":"a","directories":{"bin":""}}"#,
+        r#"{"name":"a","bin":null,"directories":{"bin":""}}"#,
+    ] {
         let package = manifest(value);
         assert_eq!(workspace_bins_digest(root, &[(root.join("packages/a"), &package)]), None);
     }
+    let null_bin = manifest(r#"{"name":"a","bin":null,"directories":{"bin":"bin"}}"#);
+    let false_bin = manifest(r#"{"name":"a","bin":false,"directories":{"bin":"bin"}}"#);
+    assert_eq!(
+        workspace_bins_digest(root, &[(root.join("packages/a"), &null_bin)]),
+        workspace_bins_digest(root, &[(root.join("packages/a"), &false_bin)]),
+        "both falsy bin forms resolve the same directory bins",
+    );
 }
 
 #[test]

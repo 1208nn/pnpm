@@ -1,6 +1,10 @@
 use super::value_digest;
 use pnpm_config::Config;
-use pnpm_package_manifest::PackageManifest;
+use pnpm_package_manifest::{
+    PackageManifest,
+    declared_bin,
+    declared_bin_directory,
+};
 use pnpm_workspace::importer_id_from_root_dir;
 use pnpm_workspace_state::Validation;
 use std::path::{
@@ -16,24 +20,30 @@ pub(crate) fn workspace_bins_digest(
         .iter()
         .filter_map(|(dir, manifest)| {
             let manifest = manifest.value();
-            let bin = manifest
-                .get("bin")
-                .filter(|value| !value.is_null());
-            let directory = manifest
-                .get("directories")
-                .and_then(|dirs| dirs.get("bin"))
-                .filter(|value| !value.is_null());
+            let bin = declared_bin(manifest);
+            let directory = declared_bin_directory(manifest);
             if bin.is_none() && directory.is_none() {
                 return None;
             }
-            Some((
-                importer_id_from_root_dir(workspace_root, dir),
-                serde_json::json!({
-                    "name": manifest.get("name"),
-                    "bin": bin,
-                    "directory": directory,
-                }),
-            ))
+            let mut entry = serde_json::json!({
+                "name": manifest.get("name"),
+                "bin": bin,
+                "directory": directory,
+            });
+            // A falsy `bin` or an empty `directories.bin` is where the
+            // corrected resolver can differ from the old raw-field digest.
+            // Mark only those entries, so old records invalidate without
+            // changing the digest of well-formed packages.
+            let bin_changed = manifest.get("bin").is_some() && bin.is_none();
+            let directory_changed = manifest
+                .get("directories")
+                .and_then(|dirs| dirs.get("bin"))
+                .is_some()
+                && directory.is_none();
+            if bin_changed || directory_changed {
+                entry["effective"] = serde_json::Value::Bool(true);
+            }
+            Some((importer_id_from_root_dir(workspace_root, dir), entry))
         })
         .collect();
     (!bins.is_empty()).then(|| value_digest(&serde_json::Value::Object(bins)))

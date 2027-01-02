@@ -168,6 +168,19 @@ fn a_falsy_bin_falls_through_to_directories_bin() {
 }
 
 #[test]
+fn a_truthy_bin_without_entries_does_not_fall_through() {
+    let mut manifest = json!({
+        "name": "array-bin",
+        "version": "1.0.0",
+        "directories": { "bin": "bin" },
+    });
+    manifest["bin"] = json!([]);
+
+    let derived = derive_with_files(&manifest, &["bin/tool.js"]);
+    assert_eq!(derived.fields().get("bin"), None);
+}
+
+#[test]
 fn the_profile_name_is_stable() {
     assert_eq!(INSTALL_MANIFEST_PROFILE, "npm-install-manifest/1");
 }

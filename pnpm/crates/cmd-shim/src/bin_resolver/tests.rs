@@ -417,6 +417,23 @@ fn falsy_bin_falls_through_to_directories_bin() {
     }
 }
 
+#[test]
+fn a_truthy_bin_without_entries_does_not_fall_through() {
+    let tmp = tempdir().unwrap();
+    let pkg = tmp.path().join("pkg");
+    let bin_dir = pkg.join("bin");
+    create_dir_all(&bin_dir).unwrap();
+    write_file(bin_dir.join("tool.js"), "").unwrap();
+
+    let manifest = json!({
+        "name": "array-bin",
+        "version": "1.0.0",
+        "bin": [],
+        "directories": {"bin": "bin"},
+    });
+    assert!(get_bins_from_package_manifest::<Host>(&manifest, &pkg).is_empty());
+}
+
 /// The relative names `.` and `..` survive the URL-safe guard's character
 /// set (`.` is unescaped by `encodeURIComponent`) but resolve to the bin
 /// directory itself or its parent when joined to a target dir, so
