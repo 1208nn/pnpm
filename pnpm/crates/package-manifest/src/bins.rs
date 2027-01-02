@@ -282,9 +282,7 @@ fn is_reserved_bin_name(name: &str) -> bool {
 /// JavaScript but name no commands, so they stay on the `bin` branch.
 #[must_use]
 pub fn declared_bin(manifest: &Value) -> Option<&Value> {
-    manifest
-        .get("bin")
-        .filter(|bin| is_truthy(bin))
+    manifest.get("bin").filter(|bin| is_truthy(bin))
 }
 
 /// The raw `directories.bin` value npm would read, mirroring

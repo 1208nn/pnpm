@@ -89,10 +89,8 @@ fn empty_directories_bin_declares_no_commands() {
         "version": "1.0.0",
         "directories": { "bin": "" },
     });
-    let archive_files = BTreeMap::from([
-        ("index.js".to_string(), None),
-        ("package.json".to_string(), None),
-    ]);
+    let archive_files =
+        BTreeMap::from([("index.js".to_string(), None), ("package.json".to_string(), None)]);
 
     assert!(!manifest_declares_bins(&manifest));
     assert_eq!(resolve_package_bins(&manifest, &archive_files), Some(BTreeMap::new()));

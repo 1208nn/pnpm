@@ -132,7 +132,10 @@ fn write_to_version_replaces_install_critical_fields_only() {
 }
 
 fn derive_with_files(manifest: &Value, files: &[&str]) -> InstallManifest {
-    let files: BTreeSet<String> = files.iter().map(|file| file.to_string()).collect();
+    let files: BTreeSet<String> = files
+        .iter()
+        .map(|file| file.to_string())
+        .collect();
     InstallManifest::derive(
         manifest,
         ArchiveFacts { binding_gyp: false, has_shrinkwrap: false, files: &files },
