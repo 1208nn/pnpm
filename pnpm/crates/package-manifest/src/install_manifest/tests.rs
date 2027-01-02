@@ -131,6 +131,42 @@ fn write_to_version_replaces_install_critical_fields_only() {
     );
 }
 
+fn derive_with_files(manifest: &Value, files: &[&str]) -> InstallManifest {
+    let files: BTreeSet<String> = files.iter().map(|file| file.to_string()).collect();
+    InstallManifest::derive(
+        manifest,
+        ArchiveFacts { binding_gyp: false, has_shrinkwrap: false, files: &files },
+    )
+}
+
+#[test]
+fn an_empty_directories_bin_derives_no_bin_field() {
+    let derived = derive_with_files(
+        &json!({"name": "no-bins", "version": "1.0.0", "directories": { "bin": "" }}),
+        &["index.js", "package.json"],
+    );
+    assert_eq!(derived.fields().get("bin"), None);
+}
+
+#[test]
+fn a_falsy_bin_falls_through_to_directories_bin() {
+    for falsy in [json!(null), json!(false), json!(0), json!("")] {
+        let mut manifest = json!({
+            "name": "fallback",
+            "version": "1.0.0",
+            "directories": { "bin": "bin" },
+        });
+        manifest["bin"] = falsy.clone();
+
+        let derived = derive_with_files(&manifest, &["bin/tool.js"]);
+        assert_eq!(
+            derived.fields().get("bin"),
+            Some(&json!({"tool.js": "bin/tool.js"})),
+            "bin={falsy}",
+        );
+    }
+}
+
 #[test]
 fn the_profile_name_is_stable() {
     assert_eq!(INSTALL_MANIFEST_PROFILE, "npm-install-manifest/1");

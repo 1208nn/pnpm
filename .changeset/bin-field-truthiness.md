@@ -1,0 +1,5 @@
+---
+"pnpm": patch
+---
+
+`pnpm` no longer links every file as a command when a package declares `directories.bin: ""`, and a falsy `bin` field now falls back to `directories.bin`, matching npm.

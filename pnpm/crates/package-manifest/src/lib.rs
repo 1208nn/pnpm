@@ -7,6 +7,8 @@ pub use bins::{
     MAX_PRECALCULATED_BINS_BYTES,
     PackageBin,
     ScriptRuntime,
+    declared_bin,
+    declared_bin_directory,
     declared_bin_entries,
     extension_program,
     infer_script_runtime_from_head,

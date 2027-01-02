@@ -1,6 +1,8 @@
 //! The `bin` field, with `directories.bin` expanded into it.
 
 use crate::{
+    declared_bin,
+    declared_bin_directory,
     declared_bin_entries,
     normalize_bin_path,
     normalize_package_relative_path,
@@ -20,11 +22,7 @@ use std::collections::BTreeSet;
 /// no `bin`, every file under `directories.bin` that does not start with `.`
 /// becomes a command named after the file, as npm's `binDir` step expands it.
 pub(super) fn derive_bin(manifest: &Value, files: &BTreeSet<String>) -> Option<Value> {
-    let declared = manifest
-        .get("bin")
-        .filter(|bin| !bin.is_null())
-        .filter(|bin| bin.as_str() != Some(""));
-    let entries = match declared {
+    let entries = match declared_bin(manifest) {
         Some(bin) => {
             let name = manifest
                 .get("name")
@@ -53,7 +51,7 @@ fn normalize_entry(command: &str, path: &str) -> Option<(String, Value)> {
 }
 
 fn directory_bin_entries(manifest: &Value, files: &BTreeSet<String>) -> Vec<(String, String)> {
-    let Some(raw_dir) = manifest.pointer("/directories/bin").and_then(Value::as_str) else {
+    let Some(raw_dir) = declared_bin_directory(manifest) else {
         return Vec::new();
     };
     let Some(dir) = normalize_package_relative_path(raw_dir) else { return Vec::new() };

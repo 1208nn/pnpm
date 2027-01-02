@@ -7,6 +7,8 @@ use crate::capabilities::FsWalkFiles;
 use pnpm_fs::is_subdir;
 use pnpm_package_manifest::{
     ScriptRuntime,
+    declared_bin,
+    declared_bin_directory,
     declared_bin_entries,
     normalize_bin_path,
     normalize_package_relative_path,
@@ -109,17 +111,10 @@ pub fn get_bins_from_package_manifest_with_walk<Paths: IntoIterator<Item = PathB
     walk_files: impl FnOnce(&Path) -> std::io::Result<Paths>,
 ) -> Vec<Command> {
     let pkg_name = manifest.get("name").and_then(Value::as_str);
-    if let Some(bin) = manifest
-        .get("bin")
-        .filter(|bin| bin.as_str() != Some(""))
-    {
+    if let Some(bin) = declared_bin(manifest) {
         return commands_from_bin(bin, pkg_name, pkg_path);
     }
-    if let Some(bin_dir_rel) = manifest
-        .get("directories")
-        .and_then(|d| d.get("bin"))
-        .and_then(Value::as_str)
-    {
+    if let Some(bin_dir_rel) = declared_bin_directory(manifest) {
         return commands_from_directories_bin(bin_dir_rel, pkg_path, walk_files);
     }
     Vec::new()

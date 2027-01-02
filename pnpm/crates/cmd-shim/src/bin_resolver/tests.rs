@@ -362,6 +362,61 @@ fn empty_bin_string_falls_through_to_directories_bin() {
     assert_eq!(commands[0].path, bin_dir.join("tool.js"));
 }
 
+#[test]
+fn empty_directories_bin_declares_no_commands() {
+    let tmp = tempdir().unwrap();
+    let pkg = tmp.path().join("pkg");
+    create_dir_all(&pkg).unwrap();
+    write_file(pkg.join("index.js"), "").unwrap();
+    write_file(pkg.join("package.json"), "{}").unwrap();
+
+    let manifest = json!({
+        "name": "no-bins",
+        "version": "1.0.0",
+        "directories": {"bin": ""},
+    });
+    assert!(get_bins_from_package_manifest::<Host>(&manifest, &pkg).is_empty());
+}
+
+#[test]
+fn curdir_directories_bin_walks_the_package_root() {
+    let tmp = tempdir().unwrap();
+    let pkg = tmp.path().join("pkg");
+    create_dir_all(&pkg).unwrap();
+    write_file(pkg.join("index.js"), "").unwrap();
+
+    let manifest = json!({
+        "name": "root-bins",
+        "version": "1.0.0",
+        "directories": {"bin": "."},
+    });
+    let commands = get_bins_from_package_manifest::<Host>(&manifest, &pkg);
+    assert_eq!(commands.len(), 1);
+    assert_eq!(commands[0].name, "index.js");
+}
+
+#[test]
+fn falsy_bin_falls_through_to_directories_bin() {
+    for falsy in [json!(null), json!(false), json!(0)] {
+        let tmp = tempdir().unwrap();
+        let pkg = tmp.path().join("pkg");
+        let bin_dir = pkg.join("bin");
+        create_dir_all(&bin_dir).unwrap();
+        write_file(bin_dir.join("tool.js"), "").unwrap();
+
+        let mut manifest = json!({
+            "name": "fallback",
+            "version": "1.0.0",
+            "directories": {"bin": "bin"},
+        });
+        manifest["bin"] = falsy.clone();
+
+        let commands = get_bins_from_package_manifest::<Host>(&manifest, &pkg);
+        assert_eq!(commands.len(), 1, "bin={falsy}");
+        assert_eq!(commands[0].name, "tool.js", "bin={falsy}");
+    }
+}
+
 /// The relative names `.` and `..` survive the URL-safe guard's character
 /// set (`.` is unescaped by `encodeURIComponent`) but resolve to the bin
 /// directory itself or its parent when joined to a target dir, so

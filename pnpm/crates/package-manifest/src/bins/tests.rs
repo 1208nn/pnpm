@@ -11,6 +11,7 @@ use super::{
     MAX_PRECALCULATED_BINS,
     PackageBin,
     ScriptRuntime,
+    manifest_declares_bins,
     normalize_package_relative_path,
     parse_shebang,
     parse_shebang_from_bytes,
@@ -79,6 +80,62 @@ fn resolves_directories_bin_and_extension_fallback() {
             args: String::new(),
         }),
     );
+}
+
+#[test]
+fn empty_directories_bin_declares_no_commands() {
+    let manifest = json!({
+        "name": "no-bins",
+        "version": "1.0.0",
+        "directories": { "bin": "" },
+    });
+    let archive_files = BTreeMap::from([
+        ("index.js".to_string(), None),
+        ("package.json".to_string(), None),
+    ]);
+
+    assert!(!manifest_declares_bins(&manifest));
+    assert_eq!(resolve_package_bins(&manifest, &archive_files), Some(BTreeMap::new()));
+}
+
+#[test]
+fn curdir_directories_bin_still_expands_the_package_root() {
+    let manifest = json!({
+        "name": "root-bins",
+        "version": "1.0.0",
+        "directories": { "bin": "." },
+    });
+    let archive_files = BTreeMap::from([("index.js".to_string(), None)]);
+    let bins = resolve_package_bins(&manifest, &archive_files).expect("bins should resolve");
+    assert!(bins.contains_key("index.js"));
+}
+
+#[test]
+fn falsy_bin_falls_through_to_directories_bin() {
+    for falsy in [json!(null), json!(false), json!(0), json!("")] {
+        let mut manifest = json!({
+            "name": "fallback",
+            "version": "1.0.0",
+            "directories": { "bin": "bin" },
+        });
+        manifest["bin"] = falsy.clone();
+
+        let archive_files = BTreeMap::from([("bin/tool.js".to_string(), None)]);
+        let bins = resolve_package_bins(&manifest, &archive_files).expect("bins should resolve");
+        assert!(bins.contains_key("tool.js"), "bin={falsy}");
+    }
+}
+
+#[test]
+fn truthy_bin_without_entries_does_not_fall_through() {
+    let manifest = json!({
+        "name": "array-bin",
+        "version": "1.0.0",
+        "bin": [],
+        "directories": { "bin": "bin" },
+    });
+    let archive_files = BTreeMap::from([("bin/tool.js".to_string(), None)]);
+    assert_eq!(resolve_package_bins(&manifest, &archive_files), Some(BTreeMap::new()));
 }
 
 #[test]

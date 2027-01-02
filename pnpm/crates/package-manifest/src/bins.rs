@@ -4,6 +4,7 @@ pub use pnpm_relative_path::{
     normalize_package_relative_path,
 };
 
+use crate::is_truthy;
 use env_prefix::{
     split_first_word,
     strip_env_prefix,
@@ -274,20 +275,37 @@ fn is_reserved_bin_name(name: &str) -> bool {
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case(RESERVED_PREFIX))
 }
 
+/// The `bin` value npm would read, mirroring `if (manifest.bin)`.
+///
+/// Falsy values (`null`, `false`, `0`, `""`) declare no command, letting the
+/// caller fall through to `directories.bin`. Arrays and numbers are truthy in
+/// JavaScript but name no commands, so they stay on the `bin` branch.
+#[must_use]
+pub fn declared_bin(manifest: &Value) -> Option<&Value> {
+    manifest.get("bin").filter(|bin| is_truthy(bin))
+}
+
+/// The raw `directories.bin` value npm would read, mirroring
+/// `if (manifest.directories?.bin)`.
+///
+/// An empty string declares no directory. `.` and `./` still do: they are
+/// non-empty here and normalize to the package root later.
+#[must_use]
+pub fn declared_bin_directory(manifest: &Value) -> Option<&str> {
+    manifest
+        .get("directories")
+        .and_then(|directories| directories.get("bin"))
+        .and_then(Value::as_str)
+        .filter(|directory| !directory.is_empty())
+}
+
 /// Whether `manifest` declares any bins via `"bin"` or `"directories.bin"`.
 #[must_use]
 pub fn manifest_declares_bins(manifest: &Value) -> bool {
-    if let Some(bin) = manifest
-        .get("bin")
-        .filter(|bin| bin.as_str() != Some(""))
-    {
+    if let Some(bin) = declared_bin(manifest) {
         return bin.is_string() || bin.is_object();
     }
-    manifest
-        .get("directories")
-        .and_then(|dirs| dirs.get("bin"))
-        .and_then(Value::as_str)
-        .is_some()
+    declared_bin_directory(manifest).is_some()
 }
 
 /// Precalculate the package's resolved bins and shebang/extension runtimes
@@ -424,17 +442,10 @@ fn resolve_package_bin_paths<'files>(
     file_paths: impl IntoIterator<Item = &'files str>,
 ) -> Option<BTreeMap<String, String>> {
     let pkg_name = manifest.get("name").and_then(Value::as_str);
-    if let Some(bin) = manifest
-        .get("bin")
-        .filter(|bin| bin.as_str() != Some(""))
-    {
+    if let Some(bin) = declared_bin(manifest) {
         return resolve_paths_from_bin_field(bin, pkg_name, has_file);
     }
-    if let Some(bin_dir_rel) = manifest
-        .get("directories")
-        .and_then(|dirs| dirs.get("bin"))
-        .and_then(Value::as_str)
-    {
+    if let Some(bin_dir_rel) = declared_bin_directory(manifest) {
         return resolve_paths_from_directories_bin(bin_dir_rel, file_paths);
     }
     Some(BTreeMap::new())
